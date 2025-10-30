@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Grade Calculator 💕</title>
+  <style>
+    :root{
+      --bg:#fff0f6;
+      --card:#ffffff;
+      --accent:#ff99cc;
+      --accent-dark:#ff66aa;
+      --muted:#7a4a6f;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box;font-family: 'Poppins', sans-serif}
+    body{
+      margin:0;
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      background: linear-gradient(180deg, #fff0f6 0%, #ffeaf3 100%);
+      padding:20px;
+    }
+    .card{
+      width:360px;
+      background:var(--card);
+      border-radius:18px;
+      padding:22px;
+      box-shadow: 0 8px 30px rgba(220,120,170,0.14);
+      border: 1px solid rgba(255,255,255,0.6);
+    }
+    h1{
+      margin:0 0 14px;
+      font-size:20px;
+      text-align:center;
+      color:var(--muted);
+      letter-spacing:0.3px;
+    }
+    label{font-size:13px;color:#6b3a55;display:block;margin-bottom:6px}
+    input[type="text"], input[type="number"], textarea{
+      width:100%;
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid #ffd6ea;
+      outline:none;
+      background: linear-gradient(180deg,#fff,#fff0f6);
+      margin-bottom:12px;
+      font-size:14px;
+    }
+    .small{
+      font-size:12px;color:#8b5a78;margin-top:-8px;margin-bottom:10px;
+    }
+    button{
+      width:100%;
+      padding:12px;
+      border-radius:12px;
+      border:none;
+      background:linear-gradient(90deg,var(--accent),var(--accent-dark));
+      color:white;
+      font-weight:600;
+      font-size:15px;
+      cursor:pointer;
+      box-shadow:0 6px 18px rgba(255,102,170,0.18);
+    }
+    button:active{transform:translateY(1px)}
+    .result{
+      margin-top:14px;
+      padding:12px;
+      border-radius:10px;
+      background: linear-gradient(180deg, rgba(255,230,245,0.9), rgba(255,245,250,0.9));
+      border:1px dashed #ffd6ea;
+    }
+    .tiny{
+      font-size:13px;color:#8b5a78;
+    }
+    .muted{color:#a87a99}
+    .flex-row{display:flex;gap:8px}
+    .small-btn{
+      padding:8px 10px;border-radius:8px;border:none;background:#ffe1f2;color:#7a3a5c;font-weight:600;cursor:pointer;
+    }
+    .center{ text-align:center }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Student Grade Calculator 💕</h1>
+
+    <label for="name">Student Name</label>
+    <input id="name" type="text" placeholder="e.g. Avani Pandey" />
+
+    <label for="marks">Marks (comma separated)</label>
+    <input id="marks" type="text" placeholder="e.g. 85, 78, 92, 88" />
+    <div class="small muted">Or enter one subject per line in the textarea below</div>
+
+    <label for="marksArea">Marks (one per line)</label>
+    <textarea id="marksArea" rows="4" placeholder="80&#10;75&#10;90"></textarea>
+
+    <div style="margin-top:8px" class="flex-row">
+      <button id="calcBtn">Calculate & Save</button>
+    </div>
+
+    <div id="result" class="result" style="display:none">
+      <div id="resultContent"></div>
+      <div class="center" style="margin-top:10px">
+        <button id="clearBtn" class="small-btn">Clear</button>
+      </div>
+    </div>
+
+    <div style="margin-top:10px" class="tiny muted center">
+      Backend server endpoint: <code>/submit</code>
+    </div>
+  </div>
+
+  <script>
+    // Utility: parse marks either from comma input or textarea
+    function parseMarks() {
+      const a = document.getElementById('marks').value.trim();
+      const b = document.getElementById('marksArea').value.trim();
+      let arr = [];
+      if (a) {
+        arr = a.split(',').map(s => s.trim()).filter(Boolean);
+      } else if (b) {
+        arr = b.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
+      }
+      return arr.map(x => Number(x)).filter(n => !isNaN(n));
+    }
+
+    function compute(marks) {
+      const total = marks.reduce((s, v) => s + v, 0);
+      const avg = marks.length ? total / marks.length : 0;
+      let grade = 'F';
+      if (avg >= 90) grade = 'A';
+      else if (avg >= 75) grade = 'B';
+      else if (avg >= 60) grade = 'C';
+      else grade = 'F';
+      return { total, avg, grade };
+    }
+
+    const calcBtn = document.getElementById('calcBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const resultDiv = document.getElementById('result');
+    const resultContent = document.getElementById('resultContent');
+
+    calcBtn.onclick = async () => {
+      const name = document.getElementById('name').value.trim();
+      const marks = parseMarks();
+
+      if (!name) { alert('Please enter student name'); return; }
+      if (!marks.length) { alert('Please enter at least one numeric mark'); return; }
+
+      const res = compute(marks);
+      const payload = {
+        name,
+        marks,
+        total: res.total,
+        average: res.avg,
+        grade: res.grade
+      };
+
+      // Show immediate result
+      resultContent.innerHTML = `
+        <div><strong>Name:</strong> ${name}</div>
+        <div><strong>Total:</strong> ${res.total}</div>
+        <div><strong>Average:</strong> ${res.avg.toFixed(2)}</div>
+        <div><strong>Grade:</strong> ${res.grade}</div>
+      `;
+      resultDiv.style.display = 'block';
+
+      // Send to backend to save (optional: backend must be running)
+      try {
+        const resp = await fetch('http://localhost:8000/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (resp.ok) {
+          const txt = await resp.text();
+          resultContent.innerHTML += `<div style="margin-top:8px;color:#5b2a47"><em>${txt}</em></div>`;
+        } else {
+          resultContent.innerHTML += `<div style="margin-top:8px;color:#a33"><em>Could not save to backend (status ${resp.status})</em></div>`;
+        }
+      } catch (e) {
+        resultContent.innerHTML += `<div style="margin-top:8px;color:#a33"><em>Backend unreachable. Run the Java server to save results.</em></div>`;
+      }
+    };
+
+    clearBtn.onclick = () => {
+      document.getElementById('name').value = '';
+      document.getElementById('marks').value = '';
+      document.getElementById('marksArea').value = '';
+      resultDiv.style.display = 'none';
+      resultContent.innerHTML = '';
+    };
+  </script>
+</body>
+</html>
